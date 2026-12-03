@@ -9,43 +9,40 @@ function Notes() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [formData, setFormData] = useState(() => {
-
-    const saved = localStorage.getItem('draft')
-    return saved ? JSON.parse(saved) : { title: '', body: '' }
+        const saved = localStorage.getItem('draft')
+        return saved ? JSON.parse(saved) : { title: '', body: '' }
     })
-    
-    const titleRef = useRef(null)
 
+    const titleRef = useRef(null)
 
     useEffect(() => {
         let ignore = false
-        
-         async function loadNotes() {
-      try {
-        const res = await fetch(API_URL + '/notes')
-        if (!res.ok) {
-          throw new Error('The server answered ' + res.status)
+
+        async function loadNotes() {
+            try {
+                const res = await fetch(API_URL + '/notes')
+                if (!res.ok) {
+                    throw new Error('The server answered ' + res.status)
+                }
+                const data = await res.json()
+                if (!ignore) setNotes(data)
+            } catch (err) {
+                if (!ignore) setError(err.message)
+            }
+            if (!ignore) setLoading(false)
         }
-        const data = await res.json()
-        if (!ignore) setNotes(data)
-      } catch (err) {
-        if (!ignore) setError(err.message)
-      }
-      if (!ignore) setLoading(false)
-    }
- 
-    loadNotes()
-     return () => {
-      ignore = true
-    }
-  }, [])
-    
+
+        loadNotes()
+        return () => {
+            ignore = true
+        }
+    }, [])
 
     useEffect(() => {
-    const id = setTimeout(() => {
-      localStorage.setItem('draft', JSON.stringify(formData))
-    }, 1000)
-    return () => clearTimeout(id)
+        const id = setTimeout(() => {
+            localStorage.setItem('draft', JSON.stringify(formData))
+        }, 1000)
+        return () => clearTimeout(id)
     }, [formData])
 
     const handleChange = (e) => {
@@ -53,11 +50,11 @@ function Notes() {
 
         setFormData({
             ...formData,
-            [name]: value
+            [name]: value,
         })
     }
 
-     async function handleSubmit(e) {
+    async function handleSubmit(e) {
         e.preventDefault()
 
         const title = formData.title.trim()
@@ -68,33 +65,46 @@ function Notes() {
         }
 
         try {
-      const res = await fetch(API_URL + '/notes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, body }),
-      })
-      if (!res.ok) {
-        throw new Error('The server answered ' + res.status)
-      }
-      const newNote = await res.json()
-      setNotes([...notes, newNote])
-      setFormData({ title: '', body: '' })
-      titleRef.current.focus()
-    } catch (err) {
-      setError(err.message)
-     }
+            const res = await fetch(API_URL + '/notes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, body }),
+            })
+            if (!res.ok) {
+                throw new Error('The server answered ' + res.status)
+            }
+            const newNote = await res.json()
+            setNotes([...notes, newNote])
+            setFormData({ title: '', body: '' })
+            titleRef.current.focus()
+        } catch (err) {
+            setError(err.message)
+        }
     }
 
-    const handleDelete = useCallback((id) => {
-        setNotes(notes.filter((note) => note.id !== id))
-    }, [notes])
+    const handleDelete = useCallback(async (id) => {
+        try {
+            const res = await fetch(API_URL + '/notes/' + id, {
+                method: 'DELETE',
+            })
+
+            if (!res.ok) {
+                throw new Error('The server answered ' + res.status)
+            }
+
+            setNotes((prevNotes) =>
+                prevNotes.filter((note) => note.id !== id)
+            )
+        } catch (err) {
+            setError(err.message)
+        }
+    }, [])
 
     const visibleNotes = useMemo(() => {
-    return notes.filter((note) =>
-      note.title.toLowerCase().includes(search.toLowerCase())
-    )
-  }, [notes, search])
-
+        return notes.filter((note) =>
+            note.title.toLowerCase().includes(search.toLowerCase())
+        )
+    }, [notes, search])
 
     return (
         <div className="grid min-h-screen grid-cols-[420px_1fr]">
@@ -156,13 +166,12 @@ function Notes() {
                             key={note.id}
                             className="relative min-h-32 bg-white px-6 py-5 shadow-[0_2px_4px_0_rgba(0,0,0,0.2),0_25px_50px_0_rgba(0,0,0,0.1)]"
                         >
-
                             <NoteCard
-                            id={note.id}
-                            title={note.title}
-                            body={note.body}
-                            onDelete={handleDelete}
-                        />
+                                id={note.id}
+                                title={note.title}
+                                body={note.body}
+                                onDelete={handleDelete}
+                            />
                         </li>
                     ))}
                 </ul>
